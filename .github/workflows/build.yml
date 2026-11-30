@@ -19,12 +19,10 @@ jobs:
         distribution: 'temurin'
         java-version: '17'
 
-    - name: Set up Android SDK
-      uses: android-actions/setup-android@v2
-
     - name: Build debug APK with Gradle
       run: |
         export GRADLE_USER_HOME=$HOME/.gradle
+        chmod +x gradlew || true
         gradle assembleDebug
 
     - name: Upload built APK
