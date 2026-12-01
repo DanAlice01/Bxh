@@ -194,8 +194,9 @@
         var lwid = lh * logo.naturalWidth / logo.naturalHeight;
         rightExtra = Math.max(24, lwid + 24);
       }
-      var needed = (cnt === 0) ? 1546 : (18 + (cnt - 1) * step + d + rightExtra);
+            var needed = (cnt === 0) ? 200 : (18 + (cnt - 1) * step + d + rightExtra);
       if (needed > maxPanelNeedW) maxPanelNeedW = needed;
+ > maxPanelNeedW) maxPanelNeedW = needed;
     }
 
     var W = Math.max(1920, panX + maxPanelNeedW + 136);
