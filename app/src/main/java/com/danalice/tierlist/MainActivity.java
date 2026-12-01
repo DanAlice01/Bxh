@@ -1,11 +1,10 @@
 package com.danalice.tierlist;
 
 import android.app.Activity;
-import android.os.Bundle;
+import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
-import android.view.View;
-import android.view.Window;
+import android.os.Bundle;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -36,9 +35,16 @@ public class MainActivity extends Activity {
                     ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
-                Intent intent = params.createIntent();
-                try { startActivityForResult(intent, FILE_CHOOSER); }
-                catch (Exception e) { fileCallback = null; return false; }
+                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("image/*");
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try {
+                    startActivityForResult(Intent.createChooser(intent, "Chọn ảnh"), FILE_CHOOSER);
+                } catch (Exception e) {
+                    fileCallback = null;
+                    return false;
+                }
                 return true;
             }
         });
@@ -49,8 +55,18 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == FILE_CHOOSER && fileCallback != null) {
-            Uri[] result = (resultCode == Activity.RESULT_OK && data != null)
-                    ? WebChromeClient.FileChooserParams.parseResult(resultCode, data) : null;
+            Uri[] result = null;
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                ClipData clip = data.getClipData();
+                if (clip != null) {
+                    result = new Uri[clip.getItemCount()];
+                    for (int i = 0; i < clip.getItemCount(); i++) {
+                        result[i] = clip.getItemAt(i).getUri();
+                    }
+                } else if (data.getData() != null) {
+                    result = new Uri[]{ data.getData() };
+                }
+            }
             fileCallback.onReceiveValue(result);
             fileCallback = null;
         }
