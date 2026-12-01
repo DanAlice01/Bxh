@@ -198,9 +198,9 @@
       if (needed > maxPanelNeedW) maxPanelNeedW = needed;
     }
 
-    var W = Math.max(1920, panX + maxPanelNeedW + 136);
+    var W = Math.max(1920, panX + maxPanelNeedW + 22);
     if (W > 8000) W = 8000;
-    var panW = W - panX - 136;
+    var panW = W - panX - 22;
 
     var c = document.createElement('canvas');
     c.width = W; c.height = H;
