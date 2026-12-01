@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
 
     private static final String PATCH_JS =
         "(function(){"
+      + "if(window.__patched)return;window.__patched=true;"
       + "window.addImages=function(files){"
       + "Array.prototype.slice.call(files).filter(function(f){return f.type.indexOf('image/')===0;}).forEach(function(f){"
       + "var u=URL.createObjectURL(f),img=new Image();"
@@ -38,6 +39,19 @@ public class MainActivity extends Activity {
       + "pool.push({src:c.toDataURL('image/jpeg',0.85),mark:''});render();};"
       + "img.onerror=function(){URL.revokeObjectURL(u);};"
       + "img.src=u;});};"
+      + "var KEY='dan_alice_auto';"
+      + "function norm(x){return typeof x==='string'?{src:x,mark:''}:x;}"
+      + "try{var d=localStorage.getItem(KEY);if(d){var v=JSON.parse(d);"
+      + "if(v.title)title=v.title;"
+      + "if(v.tiers)tiers=v.tiers.map(function(t){t.items=(t.items||[]).map(norm);return t;});"
+      + "pool=(v.pool||[]).map(norm);}}catch(e){}"
+      + "var origRender=window.render,timer=null;"
+      + "function save(){try{localStorage.setItem(KEY,JSON.stringify({title:title,tiers:tiers,pool:pool}));}catch(e){}}"
+      + "window.__save=save;"
+      + "window.render=function(){origRender();clearTimeout(timer);timer=setTimeout(save,300);};"
+      + "document.addEventListener('visibilitychange',function(){if(document.hidden)save();});"
+      + "window.addEventListener('pagehide',save);"
+      + "origRender();"
       + "var oc=HTMLAnchorElement.prototype.click;"
       + "HTMLAnchorElement.prototype.click=function(){"
       + "if(this.download&&this.href.indexOf('data:image/png')===0&&window.Android){"
@@ -142,6 +156,11 @@ public class MainActivity extends Activity {
             fileCallback.onReceiveValue(result);
             fileCallback = null;
         }
+    }
+
+    @Override protected void onPause() {
+        if (webView != null) webView.evaluateJavascript("window.__save&&window.__save()", null);
+        super.onPause();
     }
 
     @Override public void onBackPressed() {
