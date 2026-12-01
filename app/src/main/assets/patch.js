@@ -79,7 +79,6 @@
   window.endDrag = function (e) {
     var moved = Math.sqrt(Math.pow(e.clientX - sx0, 2) + Math.pow(e.clientY - sy0, 2)) > 10;
     if (dragState && !moved && e.type === 'pointerup') {
-      /* a tap, not a drag: cycle none -> up -> down -> none (rows only) */
       document.removeEventListener('pointermove', onDragMove);
       var g = document.getElementById('dragGhost');
       if (g) g.remove();
@@ -134,7 +133,7 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
   window.addEventListener('pagehide', save);
 
-  /* ---------- 5. Export: Flexible width & layout adjustments ---------- */
+  /* ---------- 5. Export: Fixed 1920x1080 layout balance ---------- */
   function loadImg(src) {
     return new Promise(function (res) {
       var im = new Image();
@@ -173,48 +172,28 @@
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
   window.exportBoard = async function () {
-    var H = 1080, n = tiers.length;
-    var top = 22, gap = 14;
-    var rowH = (H - 2 * top - (n - 1) * gap) / n;
-    var labX = 22, labW = 191, panX = 238, rad = 28;
-    var STEP_FACTOR = 1.12;
-
-    var logo = await getLogo();
-    var now = new Date();
-    var dateStr = pad2(now.getDate()) + '/' + pad2(now.getMonth() + 1) + '/' + pad2(now.getFullYear() % 100);
-
-    var maxPanelNeedW = 1546;
-    for (var i = 0; i < n; i++) {
-      var t = tiers[i];
-      var d = rowH * 0.685, step = d * STEP_FACTOR;
-      var cnt = t.items.length;
-      var rightExtra = 24;
-      if (i === 0 && logo) {
-        var lh = rowH * 0.6;
-        var lwid = lh * logo.naturalWidth / logo.naturalHeight;
-        rightExtra = Math.max(24, lwid + 24);
-      }
-            var needed = (cnt === 0) ? 200 : (18 + (cnt - 1) * step + d + rightExtra);
-      if (needed > maxPanelNeedW) maxPanelNeedW = needed;
- > maxPanelNeedW) maxPanelNeedW = needed;
-    }
-
-    var W = Math.max(1920, panX + maxPanelNeedW + 136);
-    if (W > 8000) W = 8000;
-    var panW = W - panX - 136;
-
+    var W = 1920, H = 1080, n = tiers.length;
     var c = document.createElement('canvas');
     c.width = W; c.height = H;
     var x = c.getContext('2d');
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
     x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
 
+    var top = 22, gap = 14;
+    var rowH = (H - 2 * top - (n - 1) * gap) / n;
+    var labX = 22, labW = 191, panX = 238, panW = 1546, rad = 28;
+    var STEP_FACTOR = 1.12;
+    var FONT = "'Arial Black', Arial, Helvetica, sans-serif";
+
+    var logo = await getLogo();
+    var now = new Date();
+    var dateStr = pad2(now.getDate()) + '/' + pad2(now.getMonth() + 1) + '/' + pad2(now.getFullYear() % 100);
+
     for (var i = 0; i < n; i++) {
       var t = tiers[i], y = top + i * (rowH + gap);
       /* label */
       x.fillStyle = t.color; rr(x, labX, y, labW, rowH, rad); x.fill();
       x.fillStyle = '#000'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      var FONT = "'Arial Black', Arial, Helvetica, sans-serif";
       var sSize = Math.round(rowH * 0.36);
       x.font = '900 ' + sSize + 'px ' + FONT;
       while (sSize > 12 && x.measureText(t.name).width > labW - 30) {
@@ -252,7 +231,7 @@
         }
       }
 
-      /* logo on the first row (Bỏ chữ tiêu đề DAN ALICE) */
+      /* logo on the first row */
       if (i === 0) {
         if (logo) {
           var lh = rowH * 0.6;
