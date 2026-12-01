@@ -181,7 +181,9 @@
 
     var top = 22, gap = 14;
     var rowH = (H - 2 * top - (n - 1) * gap) / n;
-    var labX = 22, labW = 191, panX = 238, panW = 1546, rad = 28;
+    var outer = 22, labX = outer, labW = 191, colGap = 25;
+var panX = labX + labW + colGap;
+var panW = W - outer - panX;
     var STEP_FACTOR = 1.12;
     var FONT = "'Arial Black', Arial, Helvetica, sans-serif";
 
