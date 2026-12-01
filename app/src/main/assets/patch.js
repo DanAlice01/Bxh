@@ -2,14 +2,15 @@
   if (window.__patched) return;
   window.__patched = true;
 
-  /* ---------- 1. Style: solid arrows under avatars ---------- */
+  /* ---------- 1. Style: solid arrows under avatars & compact items gap ---------- */
   var st = document.createElement('style');
   st.textContent =
     '.mark-ico{position:absolute;left:50%;bottom:-17px;width:24px;height:28px;' +
     'transform:translateX(-50%);pointer-events:none;z-index:3;filter:drop-shadow(0 1px 1px #000a)}' +
     '.mark-ico svg{width:100%;height:100%;display:block}' +
     '.avatar.has-mark{margin-bottom:18px}' +
-    '@media(max-width:480px){.mark-ico{width:20px;height:24px;bottom:-15px}}';
+    '.items{gap:5px}' +
+    '@media(max-width:480px){.mark-ico{width:20px;height:24px;bottom:-15px}.items{gap:4px}}';
   document.head.appendChild(st);
 
   var BLUE = '#0040ff', RED = '#ff3131';
@@ -133,7 +134,7 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
   window.addEventListener('pagehide', save);
 
-  /* ---------- 5. Export: 1920x1080 like the reference ---------- */
+  /* ---------- 5. Export: Flexible width & layout adjustments ---------- */
   function loadImg(src) {
     return new Promise(function (res) {
       var im = new Image();
@@ -152,14 +153,6 @@
     return Promise.resolve(null);
   }
   function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
-  function fit(ctx, text, maxW, size, weight, family) {
-    var s = size;
-    ctx.font = weight + ' ' + s + 'px ' + family;
-    while (s > 12 && ctx.measureText(text).width > maxW) {
-      s -= 2;
-      ctx.font = weight + ' ' + s + 'px ' + family;
-    }
-  }
   function arrow(ctx, cx, top, w, h, up, color) {
     var l = cx - w / 2, r = cx + w / 2, hw = w * 0.16, hh = h * 0.47;
     ctx.beginPath();
@@ -180,34 +173,60 @@
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
   window.exportBoard = async function () {
-    var W = 1920, H = 1080, n = tiers.length;
+    var H = 1080, n = tiers.length;
+    var top = 22, gap = 14;
+    var rowH = (H - 2 * top - (n - 1) * gap) / n;
+    var labX = 22, labW = 191, panX = 238, rad = 28;
+    var STEP_FACTOR = 1.12;
+
+    var logo = await getLogo();
+    var now = new Date();
+    var dateStr = pad2(now.getDate()) + '/' + pad2(now.getMonth() + 1) + '/' + pad2(now.getFullYear() % 100);
+
+    var maxPanelNeedW = 1546;
+    for (var i = 0; i < n; i++) {
+      var t = tiers[i];
+      var d = rowH * 0.685, step = d * STEP_FACTOR;
+      var cnt = t.items.length;
+      var rightExtra = 24;
+      if (i === 0 && logo) {
+        var lh = rowH * 0.6;
+        var lwid = lh * logo.naturalWidth / logo.naturalHeight;
+        rightExtra = Math.max(24, lwid + 24);
+      }
+      var needed = (cnt === 0) ? 1546 : (18 + (cnt - 1) * step + d + rightExtra);
+      if (needed > maxPanelNeedW) maxPanelNeedW = needed;
+    }
+
+    var W = Math.max(1920, panX + maxPanelNeedW + 136);
+    if (W > 8000) W = 8000;
+    var panW = W - panX - 136;
+
     var c = document.createElement('canvas');
     c.width = W; c.height = H;
     var x = c.getContext('2d');
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
     x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
 
-    var top = 22, gap = 14;
-    var rowH = (H - 2 * top - (n - 1) * gap) / n;
-    var labX = 22, labW = 191, panX = 238, panW = 1546, rad = 28;
-    var FONT = "'Arial Black', Arial, Helvetica, sans-serif";
-
-    var logo = await getLogo();
-    var now = new Date();
-    var dateStr = pad2(now.getDate()) + '/' + pad2(now.getMonth() + 1) + '/' + pad2(now.getFullYear() % 100);
-
     for (var i = 0; i < n; i++) {
       var t = tiers[i], y = top + i * (rowH + gap);
       /* label */
       x.fillStyle = t.color; rr(x, labX, y, labW, rowH, rad); x.fill();
       x.fillStyle = '#000'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      fit(x, t.name, labW - 30, Math.round(rowH * 0.36), '900', FONT);
+      var FONT = "'Arial Black', Arial, Helvetica, sans-serif";
+      var sSize = Math.round(rowH * 0.36);
+      x.font = '900 ' + sSize + 'px ' + FONT;
+      while (sSize > 12 && x.measureText(t.name).width > labW - 30) {
+        sSize -= 2;
+        x.font = '900 ' + sSize + 'px ' + FONT;
+      }
       x.fillText(t.name, labX + labW / 2, y + rowH / 2 + 2);
+      
       /* panel */
       x.fillStyle = '#201c1c'; rr(x, panX, y, panW, rowH, rad); x.fill();
 
       /* avatars */
-      var d = rowH * 0.685, step = d * 1.24, startX = panX + 18;
+      var d = rowH * 0.685, step = d * STEP_FACTOR, startX = panX + 18;
       var cnt = t.items.length, limit = panX + panW - 24 - d;
       if (cnt > 1 && startX + (cnt - 1) * step > limit) step = (limit - startX) / (cnt - 1);
       var iy = y + (rowH - d) / 2 - 1;
@@ -232,22 +251,20 @@
         }
       }
 
-      /* title + logo on the first row */
+      /* logo on the first row (Bỏ chữ tiêu đề DAN ALICE) */
       if (i === 0) {
-        var lh = rowH * 0.6, lwid = 0, lx = 1757;
         if (logo) {
-          lwid = lh * logo.naturalWidth / logo.naturalHeight;
+          var lh = rowH * 0.6;
+          var lwid = lh * logo.naturalWidth / logo.naturalHeight;
+          var lx = panX + panW - 24;
           x.drawImage(logo, lx - lwid, y + rowH / 2 - lh / 2 - 6, lwid, lh);
         }
-        x.fillStyle = '#3a53ff'; x.textAlign = 'right'; x.textBaseline = 'middle';
-        fit(x, String(title).toUpperCase(), 420, 54, '900', FONT);
-        x.fillText(String(title).toUpperCase(), lx - lwid - 15, y + rowH / 2 - 8);
       }
       /* date on the last row */
       if (i === n - 1) {
         x.fillStyle = '#000'; x.textAlign = 'right'; x.textBaseline = 'middle';
         x.font = "bold 34px Georgia, 'Times New Roman', serif";
-        x.fillText(dateStr, 1768, y + rowH - 34);
+        x.fillText(dateStr, panX + panW - 24, y + rowH - 34);
       }
     }
 
