@@ -18,6 +18,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 
 public class MainActivity extends Activity {
@@ -25,41 +27,28 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private static final int FILE_CHOOSER = 41;
 
-    private static final String PATCH_JS =
-        "(function(){"
-      + "if(window.__patched)return;window.__patched=true;"
-      + "window.addImages=function(files){"
-      + "Array.prototype.slice.call(files).filter(function(f){return f.type.indexOf('image/')===0;}).forEach(function(f){"
-      + "var u=URL.createObjectURL(f),img=new Image();"
-      + "img.onload=function(){"
-      + "var m=Math.min(img.naturalWidth,img.naturalHeight),sx=(img.naturalWidth-m)/2,sy=(img.naturalHeight-m)/2;"
-      + "var c=document.createElement('canvas');c.width=192;c.height=192;"
-      + "c.getContext('2d').drawImage(img,sx,sy,m,m,0,0,192,192);"
-      + "URL.revokeObjectURL(u);"
-      + "pool.push({src:c.toDataURL('image/jpeg',0.85),mark:''});render();};"
-      + "img.onerror=function(){URL.revokeObjectURL(u);};"
-      + "img.src=u;});};"
-      + "var KEY='dan_alice_auto';"
-      + "function norm(x){return typeof x==='string'?{src:x,mark:''}:x;}"
-      + "try{var d=localStorage.getItem(KEY);if(d){var v=JSON.parse(d);"
-      + "if(v.title)title=v.title;"
-      + "if(v.tiers)tiers=v.tiers.map(function(t){t.items=(t.items||[]).map(norm);return t;});"
-      + "pool=(v.pool||[]).map(norm);}}catch(e){}"
-      + "var origRender=window.render,timer=null;"
-      + "function save(){try{localStorage.setItem(KEY,JSON.stringify({title:title,tiers:tiers,pool:pool}));}catch(e){}}"
-      + "window.__save=save;"
-      + "window.render=function(){origRender();clearTimeout(timer);timer=setTimeout(save,300);};"
-      + "document.addEventListener('visibilitychange',function(){if(document.hidden)save();});"
-      + "window.addEventListener('pagehide',save);"
-      + "origRender();"
-      + "var oc=HTMLAnchorElement.prototype.click;"
-      + "HTMLAnchorElement.prototype.click=function(){"
-      + "if(this.download&&this.href.indexOf('data:image/png')===0&&window.Android){"
-      + "Android.savePng(this.href.split(',')[1],this.download);"
-      + "}else{oc.call(this);}};"
-      + "})();";
+    private byte[] readAssetBytes(String name) {
+        try {
+            InputStream in = getAssets().open(name);
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            in.close();
+            return bo.toByteArray();
+        } catch (Exception e) {
+            return null;
+        }
+    }
 
     public class Bridge {
+        @JavascriptInterface
+        public String getLogo() {
+            byte[] b = readAssetBytes("logo.png");
+            if (b == null) return "";
+            return Base64.encodeToString(b, Base64.NO_WRAP);
+        }
+
         @JavascriptInterface
         public void savePng(String base64, String name) {
             try {
@@ -113,7 +102,16 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new Bridge(), "Android");
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
-                view.evaluateJavascript(PATCH_JS, null);
+                byte[] js = readAssetBytes("patch.js");
+                if (js == null) {
+                    toast("Thiếu file assets/patch.js");
+                    return;
+                }
+                try {
+                    view.evaluateJavascript(new String(js, "UTF-8"), null);
+                } catch (Exception e) {
+                    toast("Không chạy được patch.js");
+                }
             }
         });
         webView.setWebChromeClient(new WebChromeClient() {
